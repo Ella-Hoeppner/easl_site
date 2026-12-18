@@ -32,6 +32,7 @@ import { FileExplorer, FileTabs, explorerOpen } from "./files.js?v=__VERSION__";
 import { Runner, renderEntries, supportsWebGPU } from "./run.js?v=__VERSION__";
 import { Social } from "./social.js?v=__VERSION__";
 import { setUpHelp, setUpSplitters } from "./layout.js?v=__VERSION__";
+import { readZip, writeZip } from "./zip.js?v=__VERSION__";
 
 const page = JSON.parse($("page-data").textContent);
 const user = page.user;
@@ -579,6 +580,8 @@ const explorer = new FileExplorer($("explorer"), {
   rename: editing((path, isFolder) => (isFolder ? renameFolder(path) : renameFile(path))),
   remove: editing((path, isFolder) => (isFolder ? removeFolder(path) : removeFile(path))),
   move: editing((path, isFolder, target) => moveInTree(path, isFolder, target)),
+  download: () => downloadZip(),
+  upload: () => chooseZip(),
   refresh: () => renderFiles(),
 });
 
@@ -872,6 +875,125 @@ function removeFolder(folder) {
   doc.folders = doc.folders.filter((f) => f !== folder && !f.startsWith(prefix));
   documentChanged();
   renderFiles();
+}
+
+// ---- zip files ----
+
+// The most a sketch can hold (the server's limits, in `validate.rs`).
+const MAX_FILES = 32;
+const MAX_FILE_BYTES = 200 * 1024;
+const MAX_TOTAL_FILE_BYTES = 1024 * 1024;
+
+/** `title` as a file name: its letters, digits, and . _ -, with each run of
+ * other characters as one dash. */
+const fileName = (title) => title.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "sketch";
+
+/** Downloads the document's files, as they are in the editor, as a zip
+ * holding one folder named after the sketch, with the sketch's folders
+ * inside it. */
+function downloadZip() {
+  const name = fileName(doc.title);
+  const entries = [
+    ...doc.folders.map((folder) => ({ path: `${name}/${folder}/` })),
+    ...doc.files.map((file) => ({ path: `${name}/${file.path}`, text: file.text })),
+  ];
+  const url = URL.createObjectURL(writeZip(entries));
+  const link = el("a", { href: url, download: `${name}.zip`, hidden: true });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+const zipInput = el("input", { type: "file", accept: ".zip,application/zip", hidden: true });
+document.body.append(zipInput);
+zipInput.addEventListener("change", () => {
+  const file = zipInput.files[0];
+  zipInput.value = "";
+  if (file) uploadZip(file);
+});
+
+/** Asks for a zip to upload into the document. */
+const chooseZip = editing(() => zipInput.click());
+
+/** A list of paths for a message, shortened past a few. */
+const pathList = (paths) =>
+  paths.length <= 3 ? paths.join(", ") : `${paths.slice(0, 3).join(", ")}, and ${paths.length - 3} more`;
+
+/**
+ * Replaces the document's files with the .easl files in the zip `file`,
+ * in their folders, as an unsaved change (so a sketch's Revert undoes it).
+ * A zip holding a single folder, as downloads do, gives what's inside it;
+ * other files are skipped, and so is what zip tools add on their own
+ * (macOS's `__MACOSX` folder and `.DS_Store` files).
+ */
+async function uploadZip(file) {
+  let entries;
+  try {
+    entries = await readZip(await file.arrayBuffer());
+  } catch (error) {
+    toast(error.message, "error");
+    return;
+  }
+  entries = entries.filter((entry) =>
+    !entry.path.split("/").some((part) => part === "__MACOSX" || part === ".DS_Store"));
+  const tops = new Set(entries.map((entry) => entry.path.split("/")[0]));
+  const strip = tops.size === 1 && entries.every((entry) => entry.path.includes("/")) ? `${[...tops][0]}/` : "";
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const files = [];
+  const folders = [];
+  const skipped = [];
+  for (const entry of entries) {
+    const path = entry.path.slice(strip.length);
+    if (!entry.bytes) {
+      const folder = path.replace(/\/+$/, "");
+      if (folder) folders.push(folder);
+    } else if (pathProblem(path)) {
+      skipped.push(path);
+    } else {
+      try {
+        files.push({ path, text: decoder.decode(entry.bytes) });
+      } catch {
+        skipped.push(path);
+      }
+    }
+  }
+  if (files.length === 0) {
+    toast(skipped.length ? `The zip has no .easl files to open (it has ${pathList(skipped)}).` : "The zip has no .easl files.", "error");
+    return;
+  }
+  if (files.length > MAX_FILES) {
+    toast(`A sketch can have at most ${MAX_FILES} files, and the zip has ${files.length}.`, "error");
+    return;
+  }
+  const encoder = new TextEncoder();
+  const sizes = files.map((f) => encoder.encode(f.text).length);
+  const large = files.filter((_, i) => sizes[i] > MAX_FILE_BYTES).map((f) => f.path);
+  if (large.length) {
+    toast(`A file can hold at most 200 KB, and ${pathList(large)} ${large.length === 1 ? "is" : "are"} bigger.`, "error");
+    return;
+  }
+  if (sizes.reduce((a, b) => a + b, 0) > MAX_TOTAL_FILE_BYTES) {
+    toast("A sketch's files can hold at most 1 MB together, and the zip's are bigger.", "error");
+    return;
+  }
+  // Folders that hold no file, which only the document's list keeps.
+  const implied = new Set(files.flatMap((f) => f.path.split("/").slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join("/"))));
+  const empty = [...new Set(folders)].filter((folder) =>
+    !implied.has(folder) &&
+    !folders.some((other) => other.startsWith(`${folder}/`)) &&
+    folder.split("/").every((part) => /^[A-Za-z0-9._-]+$/.test(part) && part !== "." && part !== ".."));
+  if (doc.isDirty() && !confirm(`Replace the files with the zip's ${files.length}? Your unsaved changes go.`)) return;
+  doc.files = files;
+  doc.folders = empty;
+  if (doc.entry && !doc.file(doc.entry.file)) doc.entry = null;
+  reloadFiles();
+  const keep =
+    doc.kind === "new" ? "Save to keep them."
+    : doc.canSave ? "Save to keep them, or Revert to undo."
+    : "Fork to keep them, or Revert to undo.";
+  const note = skipped.length ? ` Skipped ${pathList(skipped)}, which ${skipped.length === 1 ? "isn't an .easl file" : "aren't .easl files"}.` : "";
+  toast(`Opened the zip's ${files.length} file${files.length === 1 ? "" : "s"}. ${keep}${note}`);
 }
 
 // ---- the bar ----
@@ -1405,6 +1527,8 @@ document.addEventListener("keydown", (event) => {
 const social = new Social(user, {
   save: () => save(),
   fork: () => fork(),
+  download: () => downloadZip(),
+  upload: () => chooseZip(),
   renameDoc: () => renameDoc(),
   deleteDoc: () => deleteDoc(),
   signIn,

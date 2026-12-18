@@ -108,6 +108,7 @@ const ASSETS: &[(&str, &str)] = &[
   ("social.js", include_str!("../assets/editor/social.js")),
   ("layout.js", include_str!("../assets/editor/layout.js")),
   ("util.js", include_str!("../assets/editor/util.js")),
+  ("zip.js", include_str!("../assets/editor/zip.js")),
   ("editor.css", include_str!("../assets/editor/editor.css")),
   (
     "easl-language.js",

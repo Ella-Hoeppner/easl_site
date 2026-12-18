@@ -16,6 +16,7 @@ export class Social {
   /**
    * `user` is the signed-in visitor (or null); `actions` has the editor's
    * document operations: `save()`, `fork()`, `renameDoc()`, `deleteDoc()`,
+   * `download()` and `upload()` (the files as a zip, and from one),
    * `updateThumbnail()`, `signIn()` (the sign-in page, coming back here
    * after), and `changed()`, called when the sketch's state changes here
    * (its visibility, which decides whether it has a draft).
@@ -136,6 +137,8 @@ export class Social {
               : "Not saved yet: your edits are kept in this browser. Sign in to save the sketch, publish it, and share it."),
           el("div", { className: "about-actions" },
             el("button", { className: "primary", onclick: () => this.actions.save() }, this.user ? "Save" : "Sign in to save"),
+            el("button", { title: "Replace the files with the .easl files in a .zip", onclick: () => this.actions.upload() }, "Upload .zip"),
+            el("button", { title: "Download the files as a .zip", onclick: () => this.actions.download() }, "Download .zip"),
           ),
         );
     }
@@ -175,6 +178,10 @@ export class Social {
     }
     const actions = el("div", { className: "about-actions" });
     actions.append(el("button", { onclick: () => this.actions.fork() }, owner ? "Duplicate" : "Fork"));
+    actions.append(el("button", { title: "Download the files as a .zip", onclick: () => this.actions.download() }, "Download .zip"));
+    if (owner) {
+      actions.append(el("button", { title: "Replace the files with the .easl files in a .zip (as unsaved changes)", onclick: () => this.actions.upload() }, "Upload .zip"));
+    }
     if (this.user && !owner) {
       actions.append(el("button", { className: "quiet", onclick: () => this.report("sketch", sketch.id) }, "Report"));
     }

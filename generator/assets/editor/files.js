@@ -54,8 +54,9 @@ export class FileExplorer {
    * `remove(path, isFolder)` (where `folder` is a folder path, or "" for
    * the top level), `move(path, isFolder, target)` (a dragged row dropped
    * on `target`, `{path, folder, where}` with `where` "before", "after",
-   * or "into", or null for the end of the top level), and `refresh()`,
-   * which renders the explorer again.
+   * or "into", or null for the end of the top level), `download()` and
+   * `upload()` (the sketch's files as a zip, and from one), and
+   * `refresh()`, which renders the explorer again.
    */
   constructor(host, actions) {
     this.host = host;
@@ -86,7 +87,9 @@ export class FileExplorer {
       el("div", { className: "explorer-head" },
         el("span", { className: "explorer-title" }, "Files"),
         el("button", { className: "icon-button", title: "New file", attrs: { "aria-label": "New file" }, onclick: () => actions.newFile("") }, icon("new-file")),
-        el("button", { className: "icon-button", title: "New folder", attrs: { "aria-label": "New folder" }, onclick: () => actions.newFolder("") }, icon("new-folder"))),
+        el("button", { className: "icon-button", title: "New folder", attrs: { "aria-label": "New folder" }, onclick: () => actions.newFolder("") }, icon("new-folder")),
+        el("button", { className: "icon-button", title: "Download the files as a .zip", attrs: { "aria-label": "Download the files as a .zip" }, onclick: () => actions.download() }, icon("download")),
+        el("button", { className: "icon-button", title: "Upload a .zip, replacing the files with the .easl files in it", attrs: { "aria-label": "Upload a .zip" }, onclick: () => actions.upload() }, icon("upload"))),
       this.list,
     );
   }
