@@ -17,14 +17,14 @@ use std::process::Command;
 /// release of the `easl` version in `Cargo.toml` and
 /// `../editor/analysis/Cargo.toml` (checked by [`easl_dir`]).
 const EASL_REPOSITORY: &str = "https://github.com/Ella-Hoeppner/easl.git";
-const EASL_TAG: &str = "v0.2.0";
+const EASL_TAG: &str = "v0.3.0";
 
 /// The easl_lsp repository, and the commit whose modules the editor's
 /// analysis crate compiles in. They must build against the `easl` version
 /// above.
 const EASL_LSP_REPOSITORY: &str =
   "https://github.com/Ella-Hoeppner/easl_lsp.git";
-const EASL_LSP_COMMIT: &str = "45ec1ed0e2733d40820527cef514dd1a09276827";
+const EASL_LSP_COMMIT: &str = "562e31402dd3a817c5dd41b7cec4914cbfcad287";
 
 /// The variables naming local checkouts to build from instead.
 const EASL_DIR_VARIABLE: &str = "EASL_DIR";
