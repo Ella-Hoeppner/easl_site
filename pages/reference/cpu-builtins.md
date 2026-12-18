@@ -10,7 +10,7 @@ Builtins of easl's [CPU runtime](../cpu.md): printing, strings, windowing, GPU d
 (print x: T): ()
 ```
 
-Prints any value. `u32`s print as `1u`, `i32`s bare (`1`), whole `f32`s with a trailing dot (`2.`), strings in double quotes, and arrays space-separated in square brackets.
+Prints any value. `u32`s print as `1u`, `i32`s bare (`1`), whole `f32`s with a trailing dot (`2.`), strings in double quotes (escaping `"` and `\`), and arrays space-separated in square brackets.
 
 ## Strings
 
@@ -22,7 +22,17 @@ Prints any value. `u32`s print as `1u`, `i32`s bare (`1`), whole `f32`s with a t
 (string x: T): String
 ```
 
-Formats any value as `print` would, without quoting strings: `(string 5u)` is `"5u"`.
+Formats any value as `print` would, without quoting a string `x`: `(string 5u)` is `"5u"`. [`parse`](#parse) reads the text back.
+
+### `parse`
+
+```easl
+(parse text: String): T
+(try-parse text: String): (Option T)
+```
+
+The value of type `T` that `text` writes, the inverse of `string`: `(parse (string x))` is `x`. `T` comes from context, e.g. `(let [n: u32 (parse "12u")] ...)`. Text that writes no value of the type is a runtime error saying why; `try-parse` gives `None` instead. Reading is lenient: whitespace and comments anywhere, `1`, `1e3`, or `.5` for an `f32`, a number's suffix left off, and qualified names (`Shape/Circle`). `T` can be any type but functions, closures, textures, samplers, `Video`s, and atomics, or anything holding one; a generic function parsing its generic type declares it `T: Serializable`.
+<!-- index: try-parse -->
 
 ### `concat`
 
@@ -425,7 +435,33 @@ Starts (or switches) the audio output stream. `f` takes no arguments and is call
 (sample-rate): f32
 ```
 
-The audio stream's sample rate in Hz. Works in any code, including closure factories that run before the stream starts.
+The rate the program's audio code runs at, in Hz: the output device's, unless the program sets its own with `set-sample-rate`. Works in any code but a top-level initializer, including closure factories that run before the stream starts.
+
+### `set-sample-rate`
+
+```easl
+(set-sample-rate rate: u32): ()
+```
+
+Sets the rate the program's audio code runs at, in Hz, in place of the output device's; `(sample-rate)` gives it from then on. Each audio device is opened at this rate if it supports it, and otherwise at its own, with the audio resampled between the two by interpolation. Calling it after `start-audio` or `start-listening` has run is a runtime error, and so is a rate of `0`. **CPU code only.**
+
+### `output-sample-rate`
+
+```easl
+(output-sample-rate): f32
+(input-sample-rate): f32
+```
+
+The rates the audio devices run at: the output device's, and the input device's while `start-listening` has one capturing (`0.` otherwise). Audio at another rate than `(sample-rate)` is resampled. Works in CPU and audio code.
+<!-- index: input-sample-rate -->
+
+### `set-audio-batch-size`
+
+```easl
+(set-audio-batch-size frames: u32): ()
+```
+
+Sets how many frames each audio buffer holds, for the output and input streams `start-audio` and `start-listening` open. Smaller buffers respond to input sooner, at more overhead per buffer. A device clamps it to the sizes it supports; without it, buffers hold 512 frames. Like `set-sample-rate`, it's a runtime error after `start-audio` or `start-listening` has run. In the browser, buffers always hold 128 frames. **CPU code only.**
 
 ### `audio-time`
 
@@ -472,7 +508,7 @@ How many channels the input has; `0` when nothing is listening. **Audio code onl
 (start-listening-from device: String): ()
 ```
 
-Starts capturing audio input from the default input device, or from the first device whose name contains `device`. There's no resampling, so the input and output devices should share a sample rate.
+Starts capturing audio input from the default input device, or from the first device whose name contains `device`. Input at another rate than `(sample-rate)` is resampled to it.
 <!-- index: start-listening-from -->
 
 ### `listenable-sources`
@@ -552,6 +588,25 @@ Whether `path` is a file; a directory isn't one. A relative path is relative to 
                  (load-text "settings.txt")
                  "defaults")]
   (save-text settings "settings.txt"))
+```
+
+## Randomness
+
+### `system-entropy`
+
+```easl
+(system-entropy): u32
+```
+
+A fresh random `u32` from the system on every call: the OS's random source, or in the browser, `crypto.getRandomValues`. Use it to seed a random number generator, which then gives different numbers on every run, where a generator seeded with a constant repeats the same ones. **CPU code only**, and not in a top-level initializer: draw the seed in `main` and store it in a variable, which shaders and audio code can read.
+
+```easl
+(var seed: u32)
+
+@cpu
+(defn main []
+  (= seed (system-entropy))
+  (print seed))
 ```
 
 ## MIDI

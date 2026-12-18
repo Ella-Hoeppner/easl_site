@@ -167,6 +167,8 @@ Structs are constructed with the fields in the order they're declared in the typ
 
 Fields can be accessed like `s.pos` (when `s` is a name) or `(.pos s)`.
 
+A struct can also have no fields, like `(struct Marker)`, constructed as `(Marker)`. Its one value holds no data, so it takes no space, and none of it reaches the WGSL. A runtime-sized array of such values isn't supported.
+
 Types can't be recursive: a struct or enum can't contain a value of its own type, whether directly, through another type, or inside an array.
 
 ## Enums and `match` blocks
@@ -397,6 +399,8 @@ When calling a function that marks one of it's arguments as `@var @ref`, the val
 
 Importantly, references are second-class values in easl. Easl has no first-class pointers, and this `@var @ref` annotation exists only for function arguments - a field of a struct or enum cannot be marked as `@var @ref`, because there is no way to store pointers in easl. Easl's reference system offers a big ergonomic improvement over wgsl's pointer system, because you don't need to worry about the address space of the references at all, or do any kind of dereferrencing operation - the compiler will infer all of that for you.
 
+A function passed a reference into a global variable can't also use that global itself, directly or through the functions it calls, when that would see it two ways at once: writing the global, or reading it while holding a `@var @ref` into it. Pass a copy instead, or use only the reference.
+
 ## Top-level definitions
 
 `def` is used to define a top-level constant.
@@ -405,7 +409,7 @@ Importantly, references are second-class values in easl. Easl has no first-class
 (def gravity: f32 9.8)
 ```
 
-A `def`'s value can be any pure expression, computed once before the program starts: it can call functions and read other top-level values, but it can't print, write a variable, read or write files, read input (the window, the mouse and keyboard, MIDI, the audio clock), or have any other effect, since there'd be no saying when that happens. Do those in `main` instead.
+A `def`'s value can be any pure expression, computed once before the program starts: it can call functions and read other top-level values, but it can't print, write a variable, read or write files, read input (the window, the mouse and keyboard, MIDI, the audio clock, the sample rates, [`system-entropy`](reference/cpu-builtins.md#system-entropy)), or have any other effect, since there'd be no saying when that happens. Do those in `main` instead.
 
 `override` declares a constant just like `def`, but in the compiled WGSL it becomes an [override constant](https://www.w3.org/TR/WGSL/#override-decls), whose value a WebGPU host running that WGSL can replace when it creates a pipeline. The value written in the program is the default, and it's the value easl's own runtimes always use:
 
@@ -522,6 +526,20 @@ Functions created with `fn` are *closures*, meaning they can capture and use var
 ```
 
 This program prints out `1u 2u 3u 1u 2u`. As you can see, each of the values returned from `generate-counter` has it's own autonomous inner state - the counter variable inside the returned `counter-a` closure is independent from the counter variable inside `counter-b`.
+
+A closure works on its own copy of the variables it captures, so once a closure changes a variable, the variable itself can't be used while that closure is around. The exception is a closure written directly as an argument of a call that's a statement of its own, to a function that only calls it during the call, or to a [GPU dispatch](cpu.md#cpu-and-gpu-see-each-others-writes): its changes are copied back to the variables when the call returns, and it can capture `@var @ref` arguments too.
+
+```easl
+(defn twice [f: (Fn [] ())]
+  (f)
+  (f))
+
+@cpu
+(defn main []
+  (let [@var count 0u]
+    (twice (fn [] (+= count 1u)))
+    (print count))) ; 2u
+```
 
 ## The threading operator, `->`
 

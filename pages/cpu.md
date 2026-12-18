@@ -47,6 +47,18 @@ Each frame's window image starts out black. Render dispatches draw into it in pr
 
 The runtime tracks which side last wrote each variable. CPU writes are uploaded before the next dispatch that uses them, and a CPU read of GPU-written data runs the pending GPU work, then reads it back. You'll never need to worry about whether your data is properly synchronized when writing easl, everything evaluates in program-order, and is available wherever it's needed.
 
+The same goes for local variables a shader written as a `fn` captures: the shader can write a captured `@var` (or `@var @ref` argument), and the CPU sees the writes right after the dispatch:
+
+```easl
+@cpu
+(defn main []
+  (let [@var values [1. 2. 3. 4.]]
+    (dispatch-compute-shader
+      (fn [] (*= (values (.x (global-invocation-id))) 2.))
+      (vec3u 4u 1u 1u))
+    (print values))) ; [2. 4. 6. 8.]
+```
+
 ## Input
 
 Easl has several functions to get input about the state of the window, and for gathering user input, such as: [`window-resolution`](reference/cpu-builtins.md#window-resolution), [`window-time`](reference/cpu-builtins.md#window-time), [`window-delta-time`](reference/cpu-builtins.md#window-delta-time), [`window-frame-index`](reference/cpu-builtins.md#window-frame-index), [`mouse-coords`](reference/cpu-builtins.md#mouse-coords), [`mouse-delta`](reference/cpu-builtins.md#mouse-delta), [`mouse-scroll-delta`](reference/cpu-builtins.md#mouse-scroll-delta), [`mouse-present?`](reference/cpu-builtins.md#mouse-present), [`mouse-down?`](reference/cpu-builtins.md#mouse-down), [`mouse-just-down?`](reference/cpu-builtins.md#mouse-just-down), [`mouse-right-down?`](reference/cpu-builtins.md#mouse-right-down), [`mouse-right-just-down?`](reference/cpu-builtins.md#mouse-right-down), [`mouse-captured?`](reference/cpu-builtins.md#mouse-captured), [`key-down?`](reference/cpu-builtins.md#key-down), and [`key-just-down?`](reference/cpu-builtins.md#key-just-down). [`capture-mouse`](reference/cpu-builtins.md#capture-mouse) and [`release-mouse`](reference/cpu-builtins.md#capture-mouse) hide and lock the cursor for first-person-style controls. These functions can be called either on the CPU or GPU and work the same in both cases. See the [reference](reference/cpu-builtins.md#window-and-input-queries) for more details on these functions.
@@ -116,7 +128,7 @@ Render dispatches draw to the window unless `set-render-target` points them at a
   (spawn-window (fn [] ())))
 ```
 
-`(sample-rate)` works anywhere. In audio code, `(audio-time)` is the stream's clock and `(audio-input)` the latest [microphone or line-in](reference/cpu-builtins.md#start-listening) sample. [MIDI input](reference/cpu-builtins.md#midi) works in audio, CPU, and shader code, and [MIDI output](reference/cpu-builtins.md#midi-output) in audio and CPU code.
+`(sample-rate)` works anywhere but a top-level initializer, and [`set-sample-rate`](reference/cpu-builtins.md#set-sample-rate) can choose it. In audio code, `(audio-time)` is the stream's clock and `(audio-input)` the latest [microphone or line-in](reference/cpu-builtins.md#start-listening) sample. [MIDI input](reference/cpu-builtins.md#midi) works in audio, CPU, and shader code, and [MIDI output](reference/cpu-builtins.md#midi-output) in audio and CPU code.
 
 Each call to `start-audio` hands over the function it's given, so a later call can switch to a different sound. Call it once, or when the sound should change, rather than every frame: calling it again with a freshly made closure starts that closure over.
 
