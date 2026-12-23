@@ -23,8 +23,6 @@ An easl file can hold several *entry points*: functions the GPU, or easl's CPU r
 
 Functions passed to `dispatch-render-shaders` or `dispatch-compute-shader` become entry points automatically, so these annotations are optional in programs that dispatch their own shaders, and shaders can be written inline as `fn`s. An inline shader reads builtin inputs by calling them: a `fn`'s parameters take no `@{builtin …}` attributes.
 
-An entry point takes no `@ref` parameters, and can still be called from other functions like any other function.
-
 ## Shader inputs and outputs
 
 Builtin inputs can be read by calling them like functions, anywhere in the right stage: `(vertex-index)`, `(position)`, `(global-invocation-id)`. See the [full list](reference/gpu-builtins.md#builtin-attribute-lookups). Struct fields and values passed between stages get `@{location N}` numbers automatically, in order, and a vertex shader returning a bare `vec4f` returns its position:
