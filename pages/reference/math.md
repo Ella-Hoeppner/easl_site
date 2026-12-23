@@ -138,7 +138,7 @@ Element-wise minimum / maximum. Both are **associative** — `(max a b c)` works
 (clamp x: (vecN T) low: (vecN T) high: (vecN T)): (vecN T)
 ```
 
-`x` restricted to the range `[low, high]`.
+`x` restricted to the range `[low, high]`. Outside shaders, a `low` above `high` is a runtime error.
 
 ### `saturate`
 

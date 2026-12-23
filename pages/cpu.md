@@ -158,6 +158,19 @@ String literals take the usual escapes: `\n` (newline), `\t` (tab), `\r`, `\"`, 
 
 `(print x)` prints any value: `1u` for a `u32`, `1` for an `i32`, `2.` for a whole `f32`, and strings in double quotes.
 
+## Program arguments
+
+A `@cpu` entry point can take one parameter, a `[String]` of the program's arguments. From the CLI they're whatever follows `--`, as the shell split them: `easl run program.easl -- 2.5`. In the browser they're the ones the page passes, and none in the editor. [`parse`](reference/cpu-builtins.md#parse) reads values out of them:
+
+```easl
+@cpu
+(defn main [args: [String]]
+  (let [scale: f32 (if (> (array-length args) 0u)
+                     (parse (args 0u))
+                     1.)]
+    (print scale)))
+```
+
 ## Embedding: `@external` variables
 
 (This section is mainly for rust developers interested in integrating easl into a larger project, you can safely ignore it if you're just using easl as an independent language)

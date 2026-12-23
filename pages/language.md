@@ -401,6 +401,8 @@ Importantly, references are second-class values in easl. Easl has no first-class
 
 A function passed a reference into a global variable can't also use that global itself, directly or through the functions it calls, when that would see it two ways at once: writing the global, or reading it while holding a `@var @ref` into it. Pass a copy instead, or use only the reference.
 
+A [`fn`](#higher-order-functions-and-closures)'s parameters can be marked `@var` the same way, but not `@ref`.
+
 ## Top-level definitions
 
 `def` is used to define a top-level constant.
@@ -409,7 +411,7 @@ A function passed a reference into a global variable can't also use that global 
 (def gravity: f32 9.8)
 ```
 
-A `def`'s value can be any pure expression, computed once before the program starts: it can call functions and read other top-level values, but it can't print, write a variable, read or write files, read input (the window, the mouse and keyboard, MIDI, the audio clock, the sample rates, [`system-entropy`](reference/cpu-builtins.md#system-entropy)), or have any other effect, since there'd be no saying when that happens. Do those in `main` instead.
+A `def`'s value can be any pure expression, computed once before the program starts: it can call functions and read other top-level values, but it can't print, write a variable, read or write files, read input (the window, the mouse and keyboard, MIDI, the audio clock, the sample rates, [`system-entropy`](reference/cpu-builtins.md#system-entropy), [`unix-time`](reference/cpu-builtins.md#unix-time)), or have any other effect, since there'd be no saying when that happens. Do those in `main` instead.
 
 `override` declares a constant just like `def`, but in the compiled WGSL it becomes an [override constant](https://www.w3.org/TR/WGSL/#override-decls), whose value a WebGPU host running that WGSL can replace when it creates a pipeline. The value written in the program is the default, and it's the value easl's own runtimes always use:
 

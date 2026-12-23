@@ -92,6 +92,7 @@ Logical or. **Associative.** Short-circuits: `b` is evaluated only when `a` is `
 
 ```easl
 (! b: bool): bool
+(! b: (vecN bool)): (vecN bool)          ; element-wise
 ```
 
 Logical negation. `not` is an alias for `!`.
@@ -100,6 +101,9 @@ Logical negation. `not` is an alias for `!`.
 
 ```easl
 (xor a: bool b: bool): bool
+(xor a: (vecN bool) b: (vecN bool)): (vecN bool)   ; element-wise
+(xor a: (vecN bool) b: bool): (vecN bool)
+(xor a: bool b: (vecN bool)): (vecN bool)
 ```
 
 Logical exclusive or: `true` when exactly one of `a` and `b` is. **Associative**: with more arguments, it's `true` when an odd number of them are. Unlike `&&` and `||`, it always evaluates every argument. [`^`](#bitwise) on `bool`s is the same function, so `(^ a b)` is `(xor a b)`.
@@ -109,31 +113,34 @@ Logical exclusive or: `true` when exactly one of `a` and `b` is. **Associative**
 ### `&`, `|`, `^`
 
 ```easl
-(op a: T b: T): T                        ; T: integer
+(op a: T b: T): T                        ; T: integer or bool
 (op a: (vecN T) b: (vecN T)): (vecN T)
 (op a: (vecN T) b: T): (vecN T)
 (op a: T b: (vecN T)): (vecN T)
 ```
 
-Bitwise and, or, and xor on integer types, element-wise on integer vectors with scalar broadcasting. All three are **associative**. `^` also takes `bool`s, as [`xor`](#xor).
+Bitwise and, or, and xor on integer types, element-wise on integer vectors with scalar broadcasting. All three are **associative**. They also take `bool`s and bool vectors: `&` and `|` are element-wise and and or, evaluating both sides (`&&` and `||` short-circuit, and take only `bool`s), and `^` is [`xor`](#xor).
 
 ### `<<`, `>>`
 
 ```easl
-(op a: T b: T): T                        ; T: integer
-(op a: (vecN T) b: (vecN T)): (vecN T)
-(op a: (vecN T) b: T): (vecN T)
-(op a: T b: (vecN T)): (vecN T)
+(op a: T b: u32): T                      ; T: integer
+(op a: (vecN T) b: (vecN u32)): (vecN T)
+(op a: (vecN T) b: u32): (vecN T)
+(op a: T b: (vecN u32)): (vecN T)
 ```
 
-Left and right bit shifts. `>>` is a logical shift for `u32` and an arithmetic (sign-preserving) shift for `i32`, as in wgsl.
+Shift `a` left or right by `b` bits. The amount is always a `u32`, so an unsuffixed literal amount is one, and only its low 5 bits count: shifting by `32u` shifts by 0. `>>` is a logical shift for `u32` and an arithmetic (sign-preserving) shift for `i32`, as in wgsl.
 
 ### `&=`, `|=`, `^=`, `<<=`, `>>=`
 
 ```easl
-(op= place: T value: T): ()              ; T: integer
+(op= place: T value: T): ()              ; &=, |=, ^=. T: integer
 (op= place: (vecN T) value: (vecN T)): ()
 (op= place: (vecN T) value: T): ()
+(op= place: T amount: u32): ()           ; <<=, >>=
+(op= place: (vecN T) amount: (vecN u32)): ()
+(op= place: (vecN T) amount: u32): ()
 ```
 
-Compound-assignment forms of the bitwise operators.
+Compound-assignment forms of the bitwise operators. `&=` and `|=` also take `bool`s and bool vectors; `^=` doesn't.

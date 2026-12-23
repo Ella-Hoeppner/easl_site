@@ -19,9 +19,11 @@ An easl file can hold several *entry points*: functions the GPU, or easl's CPU r
 (defn main [] ...)
 ```
 
-`@vertex`, `@fragment`, and `@compute` are [wgsl's entry points](https://www.w3.org/TR/WGSL/#entry-point). A compute shader's `@{workgroup-size N}` sets its threads per workgroup, defaulting to 1; [`dispatch-compute-shader`](reference/cpu-builtins.md#dispatch-compute-shader) can also give a size per dispatch, as a `vec3u`. `@cpu` marks the function [the CPU runtime](cpu.md) runs.
+`@vertex`, `@fragment`, and `@compute` are [wgsl's entry points](https://www.w3.org/TR/WGSL/#entry-point). A compute shader's `@{workgroup-size N}` sets its threads per workgroup, defaulting to 1; [`dispatch-compute-shader`](reference/cpu-builtins.md#dispatch-compute-shader) can also give a size per dispatch, as a `vec3u`. `@cpu` marks the function [the CPU runtime](cpu.md) runs; it takes no parameters, or one `[String]`, the [program's arguments](cpu.md#program-arguments).
 
-Functions passed to `dispatch-render-shaders` or `dispatch-compute-shader` become entry points automatically, so these annotations are optional in programs that dispatch their own shaders, and shaders can be written inline as `fn`s.
+Functions passed to `dispatch-render-shaders` or `dispatch-compute-shader` become entry points automatically, so these annotations are optional in programs that dispatch their own shaders, and shaders can be written inline as `fn`s. An inline shader reads builtin inputs by calling them: a `fn`'s parameters take no `@{builtin …}` attributes.
+
+An entry point takes no `@ref` parameters, and can still be called from other functions like any other function.
 
 ## Shader inputs and outputs
 

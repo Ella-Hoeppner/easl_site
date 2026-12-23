@@ -73,7 +73,7 @@ Convert between a string and its characters' Unicode codepoints, over the whole 
 
 ## Files
 
-The builtins that read or write files (`load-image`, `save-png`, `load-wav`, `load-wav-raw`, `get-wav-sample-rate`, `save-wav`, `load-video`, `load-text`, `save-text`, `file-exists?`) take a path that, when relative, is relative to the file the call is written in, so a library loads its assets from its own directory wherever it's imported from.
+The builtins that read or write files (`load-image`, `save-png`, `load-wav`, `load-wav-raw`, `get-wav-sample-rate`, `save-wav`, `load-video`, `load-text`, `save-text`, `file-exists?`, `load-words`, `save-words`, `file-size`) take a path that, when relative, is relative to the file the call is written in, so a library loads its assets from its own directory wherever it's imported from.
 
 ### `resolve-path`
 
@@ -590,6 +590,39 @@ Whether `path` is a file; a directory isn't one. A relative path is relative to 
   (save-text settings "settings.txt"))
 ```
 
+## Binary files
+
+### `load-words`
+
+```easl
+(load-words path: String): [u32]
+```
+
+A file's bytes, four to a word, little-endian on every platform. The last word is padded with zero bytes; [`file-size`](#file-size) gives the exact length. A file that's missing or unreadable is a runtime error (see [`file-exists?`](#file-exists)). A relative path is relative to the file the call is written in. Not available in the browser.
+
+Fields of other widths, or big-endian ones, are read out of the words with shifts:
+
+```easl
+(defn byte-at [words: [u32] i: u32]: u32
+  (& (>> (words (/ i 4u)) (* 8u (% i 4u))) 255u))
+```
+
+### `save-words`
+
+```easl
+(save-words words: [u32] path: String): ()
+```
+
+Writes each word to the file at `path` as four little-endian bytes, the inverse of `load-words`, replacing any file there and creating any missing directories. A relative path is relative to the file the call is written in. Not available in the browser.
+
+### `file-size`
+
+```easl
+(file-size path: String): u32
+```
+
+The size of the file at `path`, in bytes. A missing file, a directory, or a file of 4 GiB or more is a runtime error. A relative path is relative to the file the call is written in. Not available in the browser.
+
 ## Randomness
 
 ### `system-entropy`
@@ -608,6 +641,18 @@ A fresh random `u32` from the system on every call: the OS's random source, or i
   (= seed (system-entropy))
   (print seed))
 ```
+
+## Time
+
+### `unix-time`
+
+```easl
+(unix-time): u32
+(precise-unix-time): vec2u
+```
+
+The current time in seconds since 1970-01-01 UTC, from the system clock, or in the browser, the page's: `(% (unix-time) 86400u)` is the seconds since midnight UTC. `precise-unix-time` gives the same reading as the seconds and the nanoseconds past them, as precise as the clock is: microseconds on macOS, nanoseconds on Linux, 5 to 100 microseconds in a browser, and milliseconds in a browser's audio code. A clock set before 1970 or after 2106, past what a `u32` holds, is a runtime error. Works in CPU and audio code, but not in a top-level initializer.
+<!-- index: precise-unix-time -->
 
 ## MIDI
 
