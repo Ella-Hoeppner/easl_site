@@ -94,7 +94,9 @@ export class Checker {
         endColumn: range.isEmpty() ? range.endColumn + 1 : range.endColumn,
         relatedInformation: diagnostic.related.map((related) => ({
           resource: modelFor(doc, related.path)?.uri ?? model.uri,
-          message: related.path === model.path ? "related location" : `in ${related.path}`,
+          message: related.path === model.path
+            ? related.message ?? "related location"
+            : `in ${related.path}${related.message ? `: ${related.message}` : ""}`,
           ...toRange(related.range),
         })),
       };

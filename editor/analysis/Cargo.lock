@@ -96,9 +96,9 @@ dependencies = [
 
 [[package]]
 name = "easl"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85c24415b0decb33eac4bc57bac7e1f381afdab40ba9931f3bd93a6e46b78c74"
+checksum = "fa133a8454a8138aed644462181c88e0571eb46fea27101fae6d91d647ac01c2"
 dependencies = [
  "arc-swap",
  "fsexp",
@@ -176,9 +176,9 @@ dependencies = [
 
 [[package]]
 name = "fsexp"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9d9b84b7d803b6890cc279bbb99d0105df220919c835f970367f22cff085d53"
+checksum = "e2bc9158e27b3b47c35f302733534d5e276b251a61f9577f2bfe4cb8e1d0ed67"
 dependencies = [
  "take_mut",
 ]

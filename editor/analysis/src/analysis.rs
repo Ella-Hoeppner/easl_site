@@ -46,7 +46,14 @@ pub struct Diagnostic {
   pub range: LspRange,
   pub message: String,
   /// Other places the error involves, in any of the sketch's files.
-  pub related: Vec<Location>,
+  pub related: Vec<Related>,
+}
+
+/// A place a diagnostic involves, and what it says about it, if anything
+/// beyond being involved.
+pub struct Related {
+  pub location: Location,
+  pub message: Option<String>,
 }
 
 /// The inferred type of an expression of the analyzed file.
@@ -162,11 +169,22 @@ pub fn analyze(path: &str, files: &HashMap<String, String>) -> Analysis {
     .collect();
   for (index, (document, _, _)) in documents.sources.iter().enumerate() {
     for failure in document.parsing_failures.iter() {
-      diagnostics.push(files.diagnostic(
+      let mut diagnostic = files.diagnostic(
         format!("{}", failure.kind),
         Some((index, failure.pos.clone())),
         vec![],
-      ));
+      );
+      // An unbalanced encloser's related position: the opener still open,
+      // or the form a missing closer probably belongs before.
+      if let Some(related) = &failure.related
+        && let Some(location) = files.location(&(index, related.pos.clone()))
+      {
+        diagnostic.related.push(Related {
+          location,
+          message: Some(related.kind.to_string()),
+        });
+      }
+      diagnostics.push(diagnostic);
     }
   }
   diagnostics.sort_by_key(|diagnostic| {
@@ -359,7 +377,13 @@ impl<'a> Files<'a> {
     Diagnostic {
       range,
       message,
-      related,
+      related: related
+        .into_iter()
+        .map(|location| Related {
+          location,
+          message: None,
+        })
+        .collect(),
     }
   }
 
@@ -470,4 +494,50 @@ pub fn cpu_entries(text: &str) -> Vec<(String, Range<usize>)> {
     }
   }
   entries
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  /// The related places of the one diagnostic `text` gets, as (line,
+  /// character, message).
+  fn related(text: &str) -> Vec<(u32, u32, Option<String>)> {
+    let files = HashMap::from([("main.easl".to_string(), text.to_string())]);
+    let analysis = analyze("main.easl", &files);
+    assert_eq!(analysis.diagnostics.len(), 1, "{text}");
+    analysis.diagnostics[0]
+      .related
+      .iter()
+      .map(|related| {
+        let start = related.location.range.start;
+        (start.line, start.character, related.message.clone())
+      })
+      .collect()
+  }
+
+  #[test]
+  fn unbalanced_enclosers_point_at_the_likely_cause() {
+    let unclosed =
+      related("(defn f []: f32\n  (+ 1. 2.)\n(defn g []: f32\n  1.)\n");
+    assert_eq!(unclosed.len(), 1);
+    let (line, character, message) = &unclosed[0];
+    assert_eq!((*line, *character), (2, 0));
+    assert!(
+      message
+        .as_deref()
+        .is_some_and(|m| m.contains("is a closer missing before it?")),
+      "{message:?}"
+    );
+    let mismatched = related("(defn f []: f32\n  [1. 2.))\n");
+    assert_eq!(mismatched.len(), 1);
+    let (line, character, message) = &mismatched[0];
+    assert_eq!((*line, *character), (1, 2));
+    assert!(
+      message
+        .as_deref()
+        .is_some_and(|m| m.contains("opened here is still open")),
+      "{message:?}"
+    );
+  }
 }

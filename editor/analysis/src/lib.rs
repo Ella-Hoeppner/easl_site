@@ -39,7 +39,9 @@ mod structural;
 
 mod analysis;
 
-use analysis::{Analysis, Location, analyze as analyze_file, cpu_entries};
+use analysis::{
+  Analysis, Location, Related, analyze as analyze_file, cpu_entries,
+};
 use source::SourceText;
 
 /// The last analysis, which hover and go-to-definition answer from (the
@@ -83,10 +85,17 @@ fn location_json(location: &Location) -> Value {
   json!({ "path": location.path, "range": range_json(location.range) })
 }
 
+fn related_json(related: &Related) -> Value {
+  let mut json = location_json(&related.location);
+  json["message"] = json!(related.message);
+  json
+}
+
 /// Compiles the file at `path` among the sketch's files (`files_json`, an
 /// object of each file's text by path), keeping the result for hover and
 /// go-to-definition, and returns its diagnostics:
-/// `[{range, message, related: [{path, range}]}]`.
+/// `[{range, message, related: [{path, range, message}]}]`, where a related
+/// place's `message` is null unless it says something of its own.
 #[wasm_bindgen]
 pub fn analyze(path: String, files_json: String) -> String {
   let files: HashMap<String, String> =
@@ -100,7 +109,7 @@ pub fn analyze(path: String, files_json: String) -> String {
       json!({
         "range": range_json(diagnostic.range),
         "message": diagnostic.message,
-        "related": diagnostic.related.iter().map(location_json)
+        "related": diagnostic.related.iter().map(related_json)
           .collect::<Vec<_>>(),
       })
     })
